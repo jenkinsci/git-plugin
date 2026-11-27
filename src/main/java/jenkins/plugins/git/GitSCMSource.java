@@ -607,20 +607,7 @@ public class GitSCMSource extends AbstractGitSCMSource {
                             @Override
                             public boolean isMatch(SCMSource source) {
                                 if (source instanceof GitSCMSource git) {
-                                    GitSCMSourceContext ctx =
-                                            new GitSCMSourceContext<>(null, SCMHeadObserver.none())
-                                                    .withTraits(git.getTraits());
-                                    if (ctx.ignoreOnPushNotifications()) {
-                                        return false;
-                                    }
-                                    URIish remote;
-                                    try {
-                                        remote = new URIish(git.getRemote());
-                                    } catch (URISyntaxException e) {
-                                        // ignore
-                                        return false;
-                                    }
-                                    if (GitStatus.looselyMatches(u, remote)) {
+                                    if (isPushNotificationMatch(git, u)) {
                                         notified[0] = true;
                                         return true;
                                     }
@@ -712,6 +699,26 @@ public class GitSCMSource extends AbstractGitSCMSource {
                 result.add(new GitStatus.MessageResponseContributor("No Git consumers using SCM API plugin for: " + uri.toString()));
             }
             return result;
+        }
+
+        private static boolean isPushNotificationMatch(GitSCMSource git, URIish u) {
+            GitSCMSourceContext ctx =
+                    new GitSCMSourceContext<>(null, SCMHeadObserver.none())
+                            .withTraits(git.getTraits());
+            if (ctx.ignoreOnPushNotifications()) {
+                return false;
+            }
+            URIish remote;
+            try {
+                remote = new URIish(git.getRemote());
+            } catch (URISyntaxException e) {
+                // ignore
+                return false;
+            }
+            if (GitStatus.looselyMatches(u, remote)) {
+                return true;
+            }
+            return false;
         }
 
         @SuppressWarnings("deprecation")
