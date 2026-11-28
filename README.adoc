@@ -1492,6 +1492,17 @@ link:https://www.jenkins.io/security/advisory/2022-05-17/#SECURITY-2478[SECURITY
 Current releases of the git plugin disallow fetch from a local URL and from a path.
 If a local URL or a path is required and administrators accept the risk of disabling this security safeguard, the Java property `hudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true` can be set from the command line that starts the Jenkins controller.
 
+[#ignore-empty-remote-heads]
+=== Ignore remotes without heads when polling
+
+When a job polls for changes and `git ls-remote` reports no heads for one of its remote repositories, the git plugin reports a change and schedules a build.
+A repository can report no heads because it is empty, or because the server or network is temporarily misbehaving (see link:https://github.com/jenkinsci/git-plugin/issues/3570[#3570]).
+In the second case, every job that polls that server may start a new build.
+
+Administrators who prefer not to treat a remote without heads as a change can set the property `hudson.plugins.git.GitSCM.IGNORE_EMPTY_REMOTE_HEADS=true` from the command line that starts the Jenkins controller.
+The polling log then reports the remote that had no heads, and changes on the job's other remotes are still detected.
+Note that a repository that really became empty is not reported as a change either while the property is set.
+
 [#cacheRootDir]
 === Cache root directory
 
