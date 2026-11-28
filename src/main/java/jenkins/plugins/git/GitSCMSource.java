@@ -583,7 +583,7 @@ public class GitSCMSource extends AbstractGitSCMSource {
                                                                   List<ParameterValue> buildParameters,
                                                                   String... branches) {
             List<GitStatus.ResponseContributor> result = new ArrayList<>();
-            final boolean notified[] = {false};
+            boolean notified = false;
             // run in high privilege to see all the projects anonymous users don't see.
             // this is safe because when we actually schedule a build, it's a build that can
             // happen at some random time anyway.
@@ -596,7 +596,7 @@ public class GitSCMSource extends AbstractGitSCMSource {
                             if (source instanceof GitSCMSource git && isPushNotificationMatch(git, uri)) {
                                 result.add(new GitStatus.MessageResponseContributor(
                                         "Scheduled branch event for " + owner.getFullDisplayName()));
-                                notified[0] = true;
+                                notified = true;
                             }
                         }
                     }
@@ -695,14 +695,14 @@ public class GitSCMSource extends AbstractGitSCMSource {
                                             w.println("Scheduled indexing of " + owner.getFullDisplayName());
                                         }
                                     });
-                                    notified[0] = true;
+                                    notified = true;
                                 }
                             }
                         }
                     }
                 }
             }
-            if (!notified[0]) {
+            if (!notified) {
                 result.add(new GitStatus.MessageResponseContributor("No Git consumers using SCM API plugin for: " + uri.toString()));
             }
             return result;
