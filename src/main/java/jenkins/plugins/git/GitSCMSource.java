@@ -583,12 +583,23 @@ public class GitSCMSource extends AbstractGitSCMSource {
                                                                   List<ParameterValue> buildParameters,
                                                                   String... branches) {
             List<GitStatus.ResponseContributor> result = new ArrayList<>();
-            final boolean notified[] = {false};
+            boolean notified = false;
             // run in high privilege to see all the projects anonymous users don't see.
             // this is safe because when we actually schedule a build, it's a build that can
             // happen at some random time anyway.
             try (ACLContext context = ACL.as(ACL.SYSTEM)) {
                 if (branches.length > 0) {
+                    // The events below are dispatched asynchronously, so match the sources here
+                    // to report them in the response.
+                    for (SCMSourceOwner owner : SCMSourceOwners.all()) {
+                        for (SCMSource source : owner.getSCMSources()) {
+                            if (source instanceof GitSCMSource git && isPushNotificationMatch(git, uri)) {
+                                result.add(new GitStatus.MessageResponseContributor(
+                                        "Scheduled branch event for " + owner.getFullDisplayName()));
+                                notified = true;
+                            }
+                        }
+                    }
                     final URIish u = uri;
                     for (final String branch: branches) {
                         SCMHeadEvent.fireNow(new SCMHeadEvent<String>(SCMEvent.Type.UPDATED, branch, origin){
@@ -607,24 +618,7 @@ public class GitSCMSource extends AbstractGitSCMSource {
                             @Override
                             public boolean isMatch(SCMSource source) {
                                 if (source instanceof GitSCMSource git) {
-                                    GitSCMSourceContext ctx =
-                                            new GitSCMSourceContext<>(null, SCMHeadObserver.none())
-                                                    .withTraits(git.getTraits());
-                                    if (ctx.ignoreOnPushNotifications()) {
-                                        return false;
-                                    }
-                                    URIish remote;
-                                    try {
-                                        remote = new URIish(git.getRemote());
-                                    } catch (URISyntaxException e) {
-                                        // ignore
-                                        return false;
-                                    }
-                                    if (GitStatus.looselyMatches(u, remote)) {
-                                        notified[0] = true;
-                                        return true;
-                                    }
-                                    return false;
+                                    return isPushNotificationMatch(git, u);
                                 }
                                 return false;
                             }
@@ -701,17 +695,37 @@ public class GitSCMSource extends AbstractGitSCMSource {
                                             w.println("Scheduled indexing of " + owner.getFullDisplayName());
                                         }
                                     });
-                                    notified[0] = true;
+                                    notified = true;
                                 }
                             }
                         }
                     }
                 }
             }
-            if (!notified[0]) {
+            if (!notified) {
                 result.add(new GitStatus.MessageResponseContributor("No Git consumers using SCM API plugin for: " + uri.toString()));
             }
             return result;
+        }
+
+        private static boolean isPushNotificationMatch(GitSCMSource git, URIish u) {
+            GitSCMSourceContext ctx =
+                    new GitSCMSourceContext<>(null, SCMHeadObserver.none())
+                            .withTraits(git.getTraits());
+            if (ctx.ignoreOnPushNotifications()) {
+                return false;
+            }
+            URIish remote;
+            try {
+                remote = new URIish(git.getRemote());
+            } catch (URISyntaxException e) {
+                // ignore
+                return false;
+            }
+            if (GitStatus.looselyMatches(u, remote)) {
+                return true;
+            }
+            return false;
         }
 
         @SuppressWarnings("deprecation")
