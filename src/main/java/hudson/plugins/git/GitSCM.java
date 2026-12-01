@@ -1432,7 +1432,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
     private static boolean isLocalUrl(String repoUrl) {
         if (repoUrl == null) {
             return false;
-        } else if (repoUrl.toLowerCase(Locale.ENGLISH).startsWith("file://")) {
+        } else if (repoUrl.toLowerCase(Locale.ENGLISH).startsWith("file:")) {
             return true;
         }
         try {

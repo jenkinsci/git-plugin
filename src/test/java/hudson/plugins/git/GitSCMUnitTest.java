@@ -349,6 +349,7 @@ class GitSCMUnitTest {
         String missingFileURL = "/this/file/does/not/exist";
         String goodURL = "https://github.com/jenkinsci/git-plugin.git";
         String fileURL = "file:///tmp/git-repo.git";
+        String fileURLSingleSlash = "file:/tmp/git-repo.git";
 
         /* Do not throw, either remote workspace, remote URL, or file does not exist */
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(pathURL, true); });
@@ -357,6 +358,7 @@ class GitSCMUnitTest {
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(goodURL, true); });
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(goodURL, false); });
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(fileURL, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(fileURLSingleSlash, true); });
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(null, true); });
         assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(null, false); });
         if (!isWindows()) {
@@ -368,5 +370,7 @@ class GitSCMUnitTest {
         assertThrows(AbortException.class, () -> { GitSCM.abortIfSourceIsLocal(pathURL, false); });
         /* Throws if file URL and a local workspace */
         assertThrows(AbortException.class, () -> { GitSCM.abortIfSourceIsLocal(fileURL, false); });
+        /* Throws if single-slash file URL and a local workspace */
+        assertThrows(AbortException.class, () -> { GitSCM.abortIfSourceIsLocal(fileURLSingleSlash, false); });
     }
 }
