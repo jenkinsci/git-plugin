@@ -66,6 +66,8 @@ import org.eclipse.jgit.transport.URIish;
 import org.jenkinsci.plugins.gitclient.*;
 import org.jenkinsci.plugins.scriptsecurity.sandbox.whitelists.Whitelisted;
 import org.jenkinsci.Symbol;
+import org.kohsuke.accmod.Restricted;
+import org.kohsuke.accmod.restrictions.NoExternalUse;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.StaplerRequest2;
@@ -1211,7 +1213,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
      *
      * By the end of this method, remote refs are updated to include all the commits found in the remote servers.
      */
-    private void retrieveChanges(Run build, GitClient git, TaskListener listener) throws GitException, IOException, InterruptedException {
+    private void retrieveChanges(Run build, GitClient git, TaskListener listener, boolean workspaceIsRemote) throws GitException, IOException, InterruptedException {
         final PrintStream log = listener.getLogger();
 
         boolean removeSecondFetch = false;
@@ -1228,8 +1230,10 @@ public class GitSCM extends GitSCMBackwardCompatibility {
             log.println("Cloning the remote Git repository");
 
             RemoteConfig rc = repos.get(0);
+            String remoteUrl = rc.getURIs().get(0).toPrivateString();
+            abortIfSourceIsLocal(remoteUrl, workspaceIsRemote);
             try {
-                CloneCommand cmd = git.clone_().url(rc.getURIs().get(0).toPrivateString()).repositoryName(rc.getName());
+                CloneCommand cmd = git.clone_().url(remoteUrl).repositoryName(rc.getName());
                 for (GitSCMExtension ext : extensions) {
                     ext.decorateCloneCommand(this, build, git, listener, cmd);
                 }
@@ -1251,6 +1255,8 @@ public class GitSCM extends GitSCMBackwardCompatibility {
                 log.println("Avoid second fetch");
                 continue;
             }
+            String remoteUrl = remoteRepository.getURIs().get(0).toPrivateString();
+            abortIfSourceIsLocal(remoteUrl, workspaceIsRemote);
             try {
                 fetchFrom(git, build, listener, remoteRepository);
             } catch (GitException ex) {
@@ -1297,10 +1303,6 @@ public class GitSCM extends GitSCMBackwardCompatibility {
     }
 
     private void _checkout(Run<?, ?> build, Launcher launcher, FilePath workspace, TaskListener listener, File changelogFile, SCMRevisionState baseline) throws GitException, IOException, InterruptedException {
-        if (!ALLOW_LOCAL_CHECKOUT && !workspace.isRemote()) {
-            abortIfSourceIsLocal();
-        }
-
         if (VERBOSE)
             listener.getLogger().println("Using checkout strategy: " + getBuildChooser().getDisplayName());
 
@@ -1323,7 +1325,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
             ext.beforeCheckout(this, build, git, listener);
         }
 
-        retrieveChanges(build, git, listener);
+        retrieveChanges(build, git, listener, workspace.isRemote());
         Build revToBuild = determineRevisionToBuild(build, buildData, environment, git, listener);
 
         // Track whether we're trying to add a duplicate BuildData, now that it's been updated with
@@ -1412,29 +1414,32 @@ public class GitSCM extends GitSCMBackwardCompatibility {
         }
     }
 
+    /* Only intended for use within the Git plugin itself */
+    @Restricted(NoExternalUse.class)
+    public static void abortIfSourceIsLocal(String remoteUrl) throws AbortException {
+        abortIfSourceIsLocal(remoteUrl, false);
+    }
+
     /* Package protected for test access */
-    void abortIfSourceIsLocal() throws AbortException {
-        for (UserRemoteConfig userRemoteConfig: getUserRemoteConfigs()) {
-            String remoteUrl = userRemoteConfig.getUrl();
-            if (!isRemoteUrlValid(remoteUrl)) {
-                throw new AbortException("Checkout of Git remote '" + remoteUrl + "' aborted because it references a local directory, " +
-                        "which may be insecure. You can allow local checkouts anyway by setting the system property '" +
-                        ALLOW_LOCAL_CHECKOUT_PROPERTY + "' to true.");
-            }
+    static void abortIfSourceIsLocal(String repoUrl, boolean workspaceIsRemote) throws AbortException {
+        if (!ALLOW_LOCAL_CHECKOUT && !workspaceIsRemote && isLocalUrl(repoUrl)) {
+            throw new AbortException("Checkout of Git remote '" + repoUrl + "' aborted because it references a local directory, " +
+                                     "which may be insecure. You can allow local checkouts anyway by setting the system property '" +
+                                     ALLOW_LOCAL_CHECKOUT_PROPERTY + "' to true.");
         }
     }
 
-    private static boolean isRemoteUrlValid(String remoteUrl) {
-        if (remoteUrl == null) {
-            return true;
-        } else if (remoteUrl.toLowerCase(Locale.ENGLISH).startsWith("file://")) {
+    private static boolean isLocalUrl(String repoUrl) {
+        if (repoUrl == null) {
             return false;
+        } else if (repoUrl.toLowerCase(Locale.ENGLISH).startsWith("file://")) {
+            return true;
         }
         try {
             // Check for local remotes with no protocol like /path/to/repo.git/
-            return !Files.exists(Path.of(remoteUrl));
+            return Files.exists(Path.of(repoUrl));
         } catch (InvalidPathException e) {
-            return true;
+            return false;
         }
     }
 

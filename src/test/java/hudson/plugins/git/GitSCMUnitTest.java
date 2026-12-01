@@ -23,6 +23,9 @@
  */
 package hudson.plugins.git;
 
+import static hudson.Functions.isWindows;
+
+import hudson.AbortException;
 import hudson.EnvVars;
 import static hudson.plugins.git.GitSCM.createRepoList;
 import hudson.plugins.git.browser.GitRepositoryBrowser;
@@ -34,6 +37,7 @@ import hudson.plugins.git.util.DefaultBuildChooser;
 import hudson.scm.RepositoryBrowser;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -43,6 +47,7 @@ import org.eclipse.jgit.transport.RemoteConfig;
 import org.eclipse.jgit.transport.URIish;
 import static org.junit.jupiter.api.Assertions.*;
 
+import org.junit.jupiter.api.io.TempDir;
 import org.jvnet.hudson.test.Issue;
 import static org.hamcrest.MatcherAssert.*;
 import static org.hamcrest.Matchers.*;
@@ -339,10 +344,29 @@ class GitSCMUnitTest {
 
     @Issue("JENKINS-68562")
     @Test
-    void testAbortIfSourceIsLocal() throws Exception {
-        GitSCM gitSCM = new GitSCM(createRepoList(repoURL, null),
-                Collections.singletonList(new BranchSpec("master")),
-                null, null, Collections.emptyList());
-        assertDoesNotThrow(gitSCM::abortIfSourceIsLocal, "https remote URLs should always be valid");
+    void testAbortIfSourceIsLocal(@TempDir Path path) throws Exception {
+        String pathURL = path.toAbsolutePath().toString();
+        String missingFileURL = "/this/file/does/not/exist";
+        String goodURL = "https://github.com/jenkinsci/git-plugin.git";
+        String fileURL = "file:///tmp/git-repo.git";
+
+        /* Do not throw, either remote workspace, remote URL, or file does not exist */
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(pathURL, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(missingFileURL, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(missingFileURL, false); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(goodURL, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(goodURL, false); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(fileURL, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(null, true); });
+        assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal(null, false); });
+        if (!isWindows()) {
+            /* Check that InvalidPathException does not throw */
+            assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal("/has/null\0byte", true); });
+            assertDoesNotThrow(() -> { GitSCM.abortIfSourceIsLocal("/has/null\0byte", false); });
+        }
+        /* Throws if existing file and a local workspace */
+        assertThrows(AbortException.class, () -> { GitSCM.abortIfSourceIsLocal(pathURL, false); });
+        /* Throws if file URL and a local workspace */
+        assertThrows(AbortException.class, () -> { GitSCM.abortIfSourceIsLocal(fileURL, false); });
     }
 }
