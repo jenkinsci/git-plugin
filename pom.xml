@@ -32,8 +32,8 @@
   </scm>
 
   <properties>
-    <revision>5.11.0</revision>
-    <changelist></changelist>
+    <revision>5.11.1</revision>
+    <changelist>-SNAPSHOT</changelist>
     <gitHubRepo>jenkinsci/${project.artifactId}-plugin</gitHubRepo>
     <hpi.strictBundledArtifacts>true</hpi.strictBundledArtifacts>
     <!-- https://www.jenkins.io/doc/developer/plugin-development/choosing-jenkins-baseline/ -->
