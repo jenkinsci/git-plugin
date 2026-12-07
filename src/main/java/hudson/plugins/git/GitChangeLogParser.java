@@ -124,7 +124,7 @@ public class GitChangeLogParser extends ChangeLogParser {
     private GitChangeSet parseCommit(List<String> lines, int ignoredLines, boolean authorOrCommitter) {
         GitChangeSet changeSet = new GitChangeSet(lines, authorOrCommitter, showEntireCommitSummaryInChanges);
         if (ignoredLines > 0) {
-            LOGGER.log(Level.WARNING, "Ignored {0} lines of changelog for commit {1}", new Object[] {String.valueOf(ignoredLines), changeSet.getId()});
+            LOGGER.log(Level.FINE, "Ignored {0} lines of changelog for commit {1}", new Object[] {String.valueOf(ignoredLines), changeSet.getId()});
         }
         return changeSet;
     }

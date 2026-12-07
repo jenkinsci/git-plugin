@@ -59,9 +59,11 @@ class GitChangeLogParserTest {
         for (int i = 0; i < 1004; i++) {
             changelog.add("    line " + i);
         }
-        try (LogRecorder recorder = new LogRecorder().record(GitChangeLogParser.class, Level.WARNING).capture(10)) {
+        try (LogRecorder recorder = new LogRecorder().record(GitChangeLogParser.class, Level.FINE).capture(10)) {
             parser.parse(changelog);
             assertThat(recorder.getMessages(), contains("Ignored 5 lines of changelog for commit 123abc456def"));
+            assertThat(recorder.getRecords(), hasSize(1));
+            assertThat(recorder.getRecords().get(0).getLevel(), is(Level.FINE));
         }
     }
 
@@ -76,9 +78,11 @@ class GitChangeLogParserTest {
         }
         Locale defaultLocale = Locale.getDefault();
         Locale.setDefault(Locale.US); // US formatting would write 1500 as "1,500"
-        try (LogRecorder recorder = new LogRecorder().record(GitChangeLogParser.class, Level.WARNING).capture(10)) {
+        try (LogRecorder recorder = new LogRecorder().record(GitChangeLogParser.class, Level.FINE).capture(10)) {
             parser.parse(changelog);
             assertThat(recorder.getMessages(), contains("Ignored 1500 lines of changelog for commit 123abc456def"));
+            assertThat(recorder.getRecords(), hasSize(1));
+            assertThat(recorder.getRecords().get(0).getLevel(), is(Level.FINE));
         } finally {
             Locale.setDefault(defaultLocale);
         }
