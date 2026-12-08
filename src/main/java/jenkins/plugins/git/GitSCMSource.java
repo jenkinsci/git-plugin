@@ -731,10 +731,7 @@ public class GitSCMSource extends AbstractGitSCMSource {
                 // ignore
                 return false;
             }
-            if (GitStatus.looselyMatches(u, remote)) {
-                return true;
-            }
-            return false;
+            return GitStatus.looselyMatches(u, remote);
         }
 
         @SuppressWarnings("deprecation")
