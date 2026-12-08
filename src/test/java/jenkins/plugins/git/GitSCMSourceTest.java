@@ -135,6 +135,25 @@ class GitSCMSourceTest {
                 Matchers.not(Matchers.containsString("Scheduled branch event"))));
     }
 
+    @Test
+    void notifyCommitWithBranchesSkipsSourceOwnerThatCannotBeRead() throws Exception {
+        GitSCMSourceOwner brokenOwner = mock(GitSCMSourceOwner.class);
+        when(brokenOwner.hasPermission(Item.READ)).thenReturn(true);
+        when(brokenOwner.getSCMSources()).thenThrow(new IllegalStateException("unreadable configuration"));
+        r.getInstance().add(brokenOwner, "brokenOwner");
+        GitSCMSourceOwner scmSourceOwner = setupGitSCMSourceOwner(new GitSCMSource(REMOTE));
+        when(scmSourceOwner.getFullDisplayName()).thenReturn("gitSourceOwner");
+        r.getInstance().add(scmSourceOwner, "gitSourceOwner");
+
+        String response = notifyCommitResponse(REMOTE, "master");
+
+        assertThat(response, Matchers.containsString("Scheduled branch event for gitSourceOwner"));
+        SCMHeadEvent<?> event =
+                r.getInstance().getExtensionList(SCMEventListener.class).get(SCMEventListenerImpl.class)
+                        .waitSCMHeadEvent(1, TimeUnit.SECONDS);
+        assertThat(event, notNullValue());
+    }
+
     private static String notifyCommitResponse(String url, String... branches) throws Exception {
         StringWriter body = new StringWriter();
         try (PrintWriter w = new PrintWriter(body)) {

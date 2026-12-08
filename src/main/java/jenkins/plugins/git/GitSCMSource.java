@@ -653,7 +653,15 @@ public class GitSCMSource extends AbstractGitSCMSource {
                     // for the response. This runs after firing so that a failure here cannot
                     // prevent the notification.
                     for (SCMSourceOwner owner : SCMSourceOwners.all()) {
-                        for (SCMSource source : owner.getSCMSources()) {
+                        List<SCMSource> sources;
+                        try {
+                            sources = owner.getSCMSources();
+                        } catch (RuntimeException e) {
+                            LOGGER.log(Level.WARNING, e, () -> "Unable to read the SCM sources of "
+                                    + owner.getFullName() + ", skipping it in the notifyCommit response");
+                            continue;
+                        }
+                        for (SCMSource source : sources) {
                             if (source instanceof GitSCMSource git && isPushNotificationMatch(git, uri)) {
                                 result.add(new GitStatus.MessageResponseContributor(
                                         "Scheduled branch event for " + owner.getFullDisplayName()));
