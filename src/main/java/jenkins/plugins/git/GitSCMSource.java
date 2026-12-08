@@ -589,17 +589,6 @@ public class GitSCMSource extends AbstractGitSCMSource {
             // happen at some random time anyway.
             try (ACLContext context = ACL.as(ACL.SYSTEM)) {
                 if (branches.length > 0) {
-                    // The events below are dispatched asynchronously, so match the sources here
-                    // to report them in the response.
-                    for (SCMSourceOwner owner : SCMSourceOwners.all()) {
-                        for (SCMSource source : owner.getSCMSources()) {
-                            if (source instanceof GitSCMSource git && isPushNotificationMatch(git, uri)) {
-                                result.add(new GitStatus.MessageResponseContributor(
-                                        "Scheduled branch event for " + owner.getFullDisplayName()));
-                                notified = true;
-                            }
-                        }
-                    }
                     final URIish u = uri;
                     for (final String branch: branches) {
                         SCMHeadEvent.fireNow(new SCMHeadEvent<String>(SCMEvent.Type.UPDATED, branch, origin){
@@ -659,6 +648,18 @@ public class GitSCMSource extends AbstractGitSCMSource {
                                 return false; // TODO rewrite the legacy event system to fire through SCM API
                             }
                         });
+                    }
+                    // The events above are dispatched asynchronously, so predict their matches here
+                    // for the response. This runs after firing so that a failure here cannot
+                    // prevent the notification.
+                    for (SCMSourceOwner owner : SCMSourceOwners.all()) {
+                        for (SCMSource source : owner.getSCMSources()) {
+                            if (source instanceof GitSCMSource git && isPushNotificationMatch(git, uri)) {
+                                result.add(new GitStatus.MessageResponseContributor(
+                                        "Scheduled branch event for " + owner.getFullDisplayName()));
+                                notified = true;
+                            }
+                        }
                     }
                 } else {
                     for (final SCMSourceOwner owner : SCMSourceOwners.all()) {
