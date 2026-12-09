@@ -130,6 +130,10 @@ public class GitSCM extends GitSCMBackwardCompatibility {
     public static /* not final */ boolean ALLOW_LOCAL_CHECKOUT =
             SystemProperties.getBoolean(ALLOW_LOCAL_CHECKOUT_PROPERTY);
 
+    static final String IGNORE_EMPTY_REMOTE_HEADS_PROPERTY = GitSCM.class.getName() + ".IGNORE_EMPTY_REMOTE_HEADS";
+    static /* not final */ boolean IGNORE_EMPTY_REMOTE_HEADS =
+            SystemProperties.getBoolean(IGNORE_EMPTY_REMOTE_HEADS_PROPERTY);
+
     /**
      * Store a config version so we're able to migrate config on various
      * functionality upgrades.
@@ -734,6 +738,12 @@ public class GitSCM extends GitSCMBackwardCompatibility {
                     String gitRepo = urIish.toString();
                     Map<String, ObjectId> heads = git.getHeadRev(gitRepo);
                     if (heads==null || heads.isEmpty()) {
+                        if (IGNORE_EMPTY_REMOTE_HEADS) {
+                            // e.g. an empty repository, or a temporarily misbehaving server; see JENKINS-62628
+                            listener.getLogger().println("[poll] No remote heads found on " + urIish
+                                    + ", not treated as a change because " + IGNORE_EMPTY_REMOTE_HEADS_PROPERTY + " is set");
+                            continue;
+                        }
                         listener.getLogger().println("[poll] Couldn't get remote head revision");
                         return BUILD_NOW;
                     }
