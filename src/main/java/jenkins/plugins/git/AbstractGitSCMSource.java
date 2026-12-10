@@ -113,8 +113,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevObject;
+import org.eclipse.jgit.revwalk.RevTag;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.RefSpec;
@@ -797,8 +801,7 @@ public abstract class AbstractGitSCMSource extends SCMSource {
                     }
                     count++;
                     final String tagName = StringUtils.removeStart(ref.getKey(), Constants.R_TAGS);
-                    RevCommit commit = walk.parseCommit(ref.getValue());
-                    final long lastModified = TimeUnit.SECONDS.toMillis(commit.getCommitTime());
+                    final long lastModified = tagTimestamp(walk, tagObject(repository, ref.getKey(), ref.getValue()));
                     if (request.process(new GitTagSCMHead(tagName, lastModified),
                             new SCMSourceRequest.IntermediateLambda<ObjectId>() {
                                 @Nullable
@@ -1028,8 +1031,7 @@ public abstract class AbstractGitSCMSource extends SCMSource {
                                            final Repository repository = client.getRepository();
                                            RevWalk walk = new RevWalk(repository)) {
                                           ObjectId ref = client.revParse(tagRef);
-                                          RevCommit commit = walk.parseCommit(ref);
-                                          long lastModified = TimeUnit.SECONDS.toMillis(commit.getCommitTime());
+                                          long lastModified = tagTimestamp(walk, tagObject(repository, tagRef, ref));
                                           listener.getLogger().printf("Resolved tag %s revision %s%n", revision,
                                                   ref.getName());
                                           return new GitTagSCMRevision(new GitTagSCMHead(revision, lastModified),
@@ -1764,5 +1766,46 @@ public abstract class AbstractGitSCMSource extends SCMSource {
             }
             return lastModifiedTimeStamp;
         }
+    }
+
+    /**
+     * Finds the object that a tag reference points to. The references reported by the remote point at the commit,
+     * even for an annotated tag, so the tag object itself is read from the local reference that was fetched.
+     *
+     * @param repository the local repository.
+     * @param refName the full name of the tag reference.
+     * @param remoteId the object reported for the reference when the local reference does not exist.
+     * @return the tag object for an annotated tag, otherwise the commit.
+     * @throws IOException if the reference cannot be read.
+     */
+    private static ObjectId tagObject(@NonNull Repository repository, @NonNull String refName, @NonNull ObjectId remoteId)
+            throws IOException {
+        Ref localRef = repository.exactRef(refName);
+        return localRef != null && localRef.getObjectId() != null ? localRef.getObjectId() : remoteId;
+    }
+
+    /**
+     * Computes the timestamp of a tag. For an annotated tag this is the date the tag was created (the date of
+     * the outermost tag when tags are nested), for a lightweight tag, or an annotated tag without a tagger, it
+     * is the date of the commit that the tag points to.
+     *
+     * @param walk the walk used to read the objects, it may have been told not to retain object bodies.
+     * @param tagId the object that the tag reference points to: a commit, or an annotated tag object.
+     * @return the timestamp of the tag in milliseconds since the epoch.
+     * @throws IOException if the tag cannot be read or does not point to a commit.
+     */
+    static long tagTimestamp(@NonNull RevWalk walk, @NonNull ObjectId tagId) throws IOException {
+        // peels annotated tags to the commit, and fails the same way as before for tags that do not point to one
+        RevCommit commit = walk.parseCommit(tagId);
+        RevObject object = walk.parseAny(tagId);
+        if (object instanceof RevTag tag) {
+            // the tagger is part of the tag body, which is not read when the walk does not retain bodies
+            walk.parseBody(tag);
+            PersonIdent tagger = tag.getTaggerIdent();
+            if (tagger != null) {
+                return tagger.getWhen().getTime();
+            }
+        }
+        return TimeUnit.SECONDS.toMillis(commit.getCommitTime());
     }
 }
