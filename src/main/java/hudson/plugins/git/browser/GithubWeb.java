@@ -8,6 +8,7 @@ import hudson.scm.EditType;
 import hudson.scm.RepositoryBrowser;
 import net.sf.json.JSONObject;
 
+import org.apache.commons.codec.digest.DigestUtils;
 import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.StaplerRequest2;
@@ -38,7 +39,7 @@ public class GithubWeb extends GitRepositoryBrowser {
 
     /**
      * Creates a link to the file diff.
-     * http://[GitHib URL]/commit/573670a3bb1f3b939e87f1dee3e99b6bfe281fcb#diff-N
+     * http://[GitHib URL]/commit/573670a3bb1f3b939e87f1dee3e99b6bfe281fcb#diff-[SHA-256 of the path]
      *
      * @param path affected file path
      * @return diff link
@@ -54,15 +55,15 @@ public class GithubWeb extends GitRepositoryBrowser {
     }
 
     /**
-     * Return a diff link regardless of the edit type by appending the index of the pathname in the changeset.
+     * Return a diff link regardless of the edit type by appending the anchor GitHub gives the file, the SHA-256 of
+     * its path.
      *
      * @param path file path used in diff link
      * @return url for differences
      * @throws IOException on input or output error
      */
     private URL getDiffLinkRegardlessOfEditType(Path path) throws IOException {
-    	// Github seems to sort the output alphabetically by the path.
-        return new URL(getChangeSetLink(path.getChangeSet()), "#diff-" + getIndexOfPath(path));
+        return new URL(getChangeSetLink(path.getChangeSet()), "#diff-" + DigestUtils.sha256Hex(path.getPath()));
     }
 
     /**
