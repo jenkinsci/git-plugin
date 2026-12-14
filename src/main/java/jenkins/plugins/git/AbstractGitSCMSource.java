@@ -1151,7 +1151,7 @@ public abstract class AbstractGitSCMSource extends SCMSource {
                         revisions.add(StringUtils.removeStart(name, Constants.R_TAGS));
                     }
                 }
-                if (context.wantOtherRefs() && (!name.startsWith(Constants.R_HEADS) || !name.startsWith(Constants.R_TAGS))) {
+                if (context.wantOtherRefs() && !name.startsWith(Constants.R_HEADS) && !name.startsWith(Constants.R_TAGS)) {
                     for (GitSCMSourceContext.RefNameMapping o : (Collection<GitSCMSourceContext.RefNameMapping>)context.getRefNameMappings()) {
                         if (o.matches(name)) {
                             final String revName = o.getName(name);

@@ -315,6 +315,9 @@ class AbstractGitSCMSourceTest {
         assertThat(source.fetchRevisions(listener, null), containsInAnyOrder("annotated", "lightweight"));
         source.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
         assertThat(source.fetchRevisions(listener, null), containsInAnyOrder("dev", "master", "annotated", "lightweight"));
+        sampleRepo.git("update-ref", "refs/custom/foo", "HEAD");
+        source.setTraits(Collections.singletonList(new jenkins.plugins.git.traits.DiscoverOtherRefsTrait("refs/*")));
+        assertThat(source.fetchRevisions(listener, null), containsInAnyOrder("other-custom/foo"));
     }
 
     @Issue("JENKINS-64803")
