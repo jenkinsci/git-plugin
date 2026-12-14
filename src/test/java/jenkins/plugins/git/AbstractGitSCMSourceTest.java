@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -371,6 +372,59 @@ class AbstractGitSCMSourceTest {
                 verify(gitClient, atLeastOnce()).addDefaultCredentials(fCredentials);
             }
         }
+    }
+
+    @Issue("JENKINS-68617")
+    @Test
+    void annotatedTagTimestampIsTheTagDateNotTheCommitDate() throws Exception {
+        assumeTrue(isTimeAvailable(), "Test class max time " + MAX_SECONDS_FOR_THESE_TESTS + " exceeded");
+        sampleRepo.init();
+        // a commit that is much older than the tags that are created on it
+        long oldCommitMillis = 1_577_934_245_000L; // 2020-01-02T03:04:05Z
+        sampleRepo.write("file", "old");
+        commitAt(oldCommitMillis, "old commit");
+        sampleRepo.git("tag", "lightweight");
+        long beforeAnnotatedTag = System.currentTimeMillis();
+        sampleRepo.git("tag", "-a", "annotated", "-m", "annotated");
+        long afterAnnotatedTag = System.currentTimeMillis();
+        GitSCMSource source = new GitSCMSource(sampleRepo.toString());
+        source.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+        TaskListener listener = StreamTaskListener.fromStderr();
+
+        // tag discovery reports the date of the annotated tag, and the date of the commit for a lightweight tag
+        Map<String, Long> timestamps = new HashMap<>();
+        for (SCMHead head : source.fetch(listener)) {
+            if (head instanceof GitTagSCMHead tagHead) {
+                timestamps.put(tagHead.getName(), tagHead.getTimestamp());
+            }
+        }
+        assertThat(timestamps.keySet(), containsInAnyOrder("lightweight", "annotated"));
+        assertThat(timestamps.get("lightweight"), is(oldCommitMillis));
+        // git records the tag date in seconds
+        assertThat(timestamps.get("annotated"), is(both(greaterThanOrEqualTo(beforeAnnotatedTag - 1000L)).and(lessThanOrEqualTo(afterAnnotatedTag))));
+
+        // and so does resolving a tag by name
+        SCMRevision lightweight = source.fetch("lightweight", listener, null);
+        assertThat(lightweight.getHead().getName(), is("lightweight"));
+        assertThat(((GitTagSCMHead) lightweight.getHead()).getTimestamp(), is(oldCommitMillis));
+        SCMRevision annotated = source.fetch("annotated", listener, null);
+        assertThat(annotated.getHead().getName(), is("annotated"));
+        assertThat(((GitTagSCMHead) annotated.getHead()).getTimestamp(), is(both(greaterThanOrEqualTo(beforeAnnotatedTag - 1000L)).and(lessThanOrEqualTo(afterAnnotatedTag))));
+    }
+
+    /**
+     * Commits all changes with the given author and committer date, which {@link GitSampleRepoRule} cannot set.
+     */
+    private void commitAt(long timeMillis, String message) throws Exception {
+        String date = (timeMillis / 1000L) + " +0000";
+        ProcessBuilder builder = new ProcessBuilder("git", "commit", "--all", "--no-verify", "--message=" + message)
+                .directory(new java.io.File(sampleRepo.toString()))
+                .redirectErrorStream(true);
+        builder.environment().put("GIT_AUTHOR_DATE", date);
+        builder.environment().put("GIT_COMMITTER_DATE", date);
+        Process process = builder.start();
+        String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, process.waitFor(), output);
     }
 
     @Issue("JENKINS-47824")
