@@ -20,6 +20,8 @@ import hudson.tools.ToolInstallation;
 import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -43,6 +45,7 @@ import jenkins.scm.api.SCMSourceCriteria;
 import jenkins.scm.api.SCMSourceDescriptor;
 import jenkins.scm.api.SCMSourceOwner;
 import jenkins.scm.api.metadata.PrimaryInstanceMetadataAction;
+import org.eclipse.jgit.transport.URIish;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -114,6 +117,60 @@ class GitSCMSourceTest {
         assertThat((Iterable<SCMHead>) event.heads(gitSCMSource).keySet(), hasItem(is(new GitBranchSCMHead("master"))));
         verify(scmSourceOwner, times(0)).onSCMSourceUpdated(gitSCMSource);
 
+    }
+
+    @Test
+    void notifyCommitWithBranchesReportsMatchingSourceOwner() throws Exception {
+        GitSCMSourceOwner scmSourceOwner = setupGitSCMSourceOwner(new GitSCMSource(REMOTE));
+        when(scmSourceOwner.getFullDisplayName()).thenReturn("gitSourceOwner");
+        r.getInstance().add(scmSourceOwner, "gitSourceOwner");
+
+        String response = notifyCommitResponse(REMOTE, "master");
+
+        assertThat(response, allOf(
+                Matchers.containsString("Scheduled branch event for gitSourceOwner"),
+                Matchers.not(Matchers.containsString("No Git consumers"))));
+    }
+
+    @Test
+    void notifyCommitWithBranchesReportsNoConsumersForOtherRemote() throws Exception {
+        r.getInstance().add(setupGitSCMSourceOwner(new GitSCMSource(REMOTE)), "gitSourceOwner");
+
+        String response = notifyCommitResponse("git@remote:test/other.git", "master");
+
+        assertThat(response, allOf(
+                Matchers.containsString("No Git consumers using SCM API plugin"),
+                Matchers.not(Matchers.containsString("Scheduled branch event"))));
+    }
+
+    @Test
+    void notifyCommitWithBranchesSkipsSourceOwnerThatCannotBeRead() throws Exception {
+        GitSCMSourceOwner brokenOwner = mock(GitSCMSourceOwner.class);
+        when(brokenOwner.hasPermission(Item.READ)).thenReturn(true);
+        when(brokenOwner.getSCMSources()).thenThrow(new IllegalStateException("unreadable configuration"));
+        r.getInstance().add(brokenOwner, "brokenOwner");
+        GitSCMSourceOwner scmSourceOwner = setupGitSCMSourceOwner(new GitSCMSource(REMOTE));
+        when(scmSourceOwner.getFullDisplayName()).thenReturn("gitSourceOwner");
+        r.getInstance().add(scmSourceOwner, "gitSourceOwner");
+
+        String response = notifyCommitResponse(REMOTE, "master");
+
+        assertThat(response, Matchers.containsString("Scheduled branch event for gitSourceOwner"));
+        SCMHeadEvent<?> event =
+                r.getInstance().getExtensionList(SCMEventListener.class).get(SCMEventListenerImpl.class)
+                        .waitSCMHeadEvent(1, TimeUnit.SECONDS);
+        assertThat(event, notNullValue());
+    }
+
+    private static String notifyCommitResponse(String url, String... branches) throws Exception {
+        StringWriter body = new StringWriter();
+        try (PrintWriter w = new PrintWriter(body)) {
+            for (GitStatus.ResponseContributor contributor : new GitSCMSource.ListenerImpl()
+                    .onNotifyCommit("test", new URIish(url), null, Collections.emptyList(), branches)) {
+                contributor.writeBody(w);
+            }
+        }
+        return body.toString();
     }
 
     private GitSCMSourceOwner setupGitSCMSourceOwner(GitSCMSource gitSCMSource) {
