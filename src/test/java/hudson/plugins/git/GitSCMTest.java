@@ -1883,6 +1883,42 @@ class GitSCMTest extends AbstractGitTestCase {
         assertFalse(project.poll(listener).hasChanges(), "scm polling should not detect any more changes after build");
     }
 
+    @Issue("https://github.com/jenkinsci/git-plugin/issues/3570")
+    @Test
+    void testPollingWithRemoteWithoutHeads() throws Exception {
+        assumeTrue(isTimeAvailable(), "Test class max time " + MAX_SECONDS_FOR_THESE_TESTS + " exceeded");
+        FreeStyleProject project = setupSimpleProject("master");
+
+        // ls-remote reports no heads for a repository without commits
+        TestGitRepo emptyRepo = new TestGitRepo("empty", secondRepo.getRoot(), listener);
+        List<UserRemoteConfig> remotes = new ArrayList<>();
+        remotes.addAll(testRepo.remoteConfigs());
+        remotes.addAll(emptyRepo.remoteConfigs());
+        project.setScm(new GitSCM(
+                remotes,
+                Collections.singletonList(new BranchSpec("master")),
+                null, null,
+                Collections.emptyList()));
+
+        final String commitFile1 = "commitFile1";
+        commit(commitFile1, johnDoe, "Commit number 1");
+        build(project, Result.SUCCESS, commitFile1);
+
+        // by default, a remote without heads is reported as a change
+        assertTrue(project.poll(listener).hasChanges(), "remote without heads should be reported as a change by default");
+
+        GitSCM.IGNORE_EMPTY_REMOTE_HEADS = true;
+        try {
+            assertFalse(project.poll(listener).hasChanges(), "remote without heads should be ignored when configured");
+
+            // a new commit on the other remote is still detected
+            commit("commitFile2", johnDoe, "Commit number 2");
+            assertTrue(project.poll(listener).hasChanges(), "new commit on the other remote should be detected");
+        } finally {
+            GitSCM.IGNORE_EMPTY_REMOTE_HEADS = false;
+        }
+    }
+
     private void branchSpecWithMultipleRepositories(String branchName) throws Exception {
         FreeStyleProject project = setupSimpleProject("master");
 
