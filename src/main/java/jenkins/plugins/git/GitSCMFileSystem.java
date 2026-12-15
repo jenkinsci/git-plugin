@@ -398,6 +398,7 @@ public class GitSCMFileSystem extends SCMFileSystem {
                 listener.getLogger().println("Git remote url is null");
                 return null;
             }
+            GitSCM.abortIfSourceIsLocal(remote);
 
             EnvVars env = null;
             if (_build != null) {
@@ -480,6 +481,8 @@ public class GitSCMFileSystem extends SCMFileSystem {
             }
             TaskListener listener = new LogTaskListener(LOGGER, Level.FINE);
             AbstractGitSCMSource gitSCMSource = (AbstractGitSCMSource) source;
+            GitSCM.abortIfSourceIsLocal(gitSCMSource.getRemote());
+
             GitSCMBuilder<?> builder = gitSCMSource.newBuilder(head, rev);
             String cacheEntry = gitSCMSource.getCacheEntry();
             Lock cacheLock = AbstractGitSCMSource.getCacheLock(cacheEntry);
