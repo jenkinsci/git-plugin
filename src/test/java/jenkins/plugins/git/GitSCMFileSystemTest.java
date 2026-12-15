@@ -25,6 +25,7 @@
 
 package jenkins.plugins.git;
 
+import hudson.AbortException;
 import hudson.EnvVars;
 import hudson.model.TaskListener;
 import hudson.plugins.git.BranchSpec;
@@ -142,6 +143,20 @@ class GitSCMFileSystemTest {
         assertThat(file.contentAsString(), is("modified"));
     }
 
+    @Issue("SECURITY-3680")
+    @Test
+    void ofSourceShouldAbortWhenSourceIsLocal() throws Exception {
+        sampleRepo.init();
+        sampleRepo.git("checkout", "-b", "dev");
+        sampleRepo.write("file", "modified");
+        sampleRepo.git("commit", "--all", "--message=dev");
+        SCMSource source = new GitSCMSource(null, sampleRepo.toString(), "", "*", "", true);
+        GitSCM.ALLOW_LOCAL_CHECKOUT = false;
+        AbortException ex = assertThrows(AbortException.class,
+                () -> SCMFileSystem.of(source, new GitBranchSCMHead("dev")));
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
     // Testing deprecated GitSCMSource constructor
     @Test
     @Deprecated
@@ -205,6 +220,20 @@ class GitSCMFileSystemTest {
         assertThat(iterator.hasNext(), is(false));
         assertThat(file.getName(), is("file"));
         assertThat(file.contentAsString(), is("modified"));
+    }
+
+    @Issue("SECURITY-3680")
+    @Test
+    void ofScmShouldAbortWhenSourceIsLocal() throws Exception {
+        sampleRepo.init();
+        sampleRepo.git("checkout", "-b", "bug/JENKINS-42817");
+        sampleRepo.write("file", "modified");
+        sampleRepo.git("commit", "--all", "--message=dev");
+        GitSCM scm = new GitSCM(GitSCM.createRepoList(sampleRepo.toString(), null), Collections.singletonList(new BranchSpec("*/bug/JENKINS-42817")), null, null, Collections.emptyList());
+        GitSCM.ALLOW_LOCAL_CHECKOUT = false;
+        AbortException ex = assertThrows(AbortException.class,
+                () -> SCMFileSystem.of(r.createFreeStyleProject(), scm));
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
     }
 
     @Issue("JENKINS-57587")

@@ -2,6 +2,7 @@ package jenkins.plugins.git;
 
 import com.cloudbees.plugins.credentials.common.StandardCredentials;
 import edu.umd.cs.findbugs.annotations.NonNull;
+import hudson.AbortException;
 import hudson.model.Action;
 import hudson.model.Item;
 import hudson.model.Node;
@@ -23,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -44,28 +46,34 @@ import jenkins.scm.api.metadata.PrimaryInstanceMetadataAction;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import org.jvnet.hudson.test.TestExtension;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.mockito.Mockito;
 
 import static hudson.Functions.isWindows;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -259,6 +267,28 @@ class GitSCMSourceTest {
                 )));
     }
 
+    private final Random chooser = new Random();
+
+    private String getTempDirPath(Path tempDir) {
+        return isWindows()
+            ? tempDir.toFile().getAbsolutePath()
+            : chooser.nextBoolean() ? tempDir.toFile().getAbsolutePath() : tempDir.toUri().toString();
+    }
+
+    @Test
+    void telescopeFetchWithCriteriaLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        instance.setOwner(mock(SCMSourceOwner.class));
+        assertThat(GitSCMTelescope.of(instance), notNullValue());
+
+        instance.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetch(new MySCMSourceCriteria("Jenkinsfile"), SCMHeadObserver.collect(), null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
     @Issue("JENKINS-47526")
     @Test
     void telescopeFetchRevisions() throws Exception {
@@ -279,6 +309,20 @@ class GitSCMSourceTest {
         instance.setTraits(Collections.singletonList(new TagDiscoveryTrait()));
         result = instance.fetchRevisions(null, null);
         assertThat(result, containsInAnyOrder("v1.0.0"));
+    }
+
+    @Test
+    void telescopeFetchRevisionsLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        instance.setOwner(mock(SCMSourceOwner.class));
+        assertThat(GitSCMTelescope.of(instance), notNullValue());
+
+        instance.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetchRevisions(null, null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
     }
 
     @Issue("JENKINS-47526")
@@ -303,6 +347,20 @@ class GitSCMSourceTest {
                 hasProperty("hash", is("315fd8b5cae3363b29050f1aabfc27c985e22f7e")));
     }
 
+    @Test
+    void telescopeFetchRevisionLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        instance.setOwner(mock(SCMSourceOwner.class));
+        assertThat(GitSCMTelescope.of(instance), notNullValue());
+
+        instance.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetch(new SCMHead("foo"), null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
     @Issue("JENKINS-47526")
     @Test
     void telescopeFetchRevisionByName() throws Exception {
@@ -321,6 +379,30 @@ class GitSCMSourceTest {
                 hasProperty("hash", is("a94782d8d90b56b7e0d277c04589bd2e6f70d2cc")));
         assertThat(instance.fetch("v1.0.0", null, null),
                 hasProperty("hash", is("315fd8b5cae3363b29050f1aabfc27c985e22f7e")));
+    }
+
+    @Test
+    void telescopeFetchRevisionByNameLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        instance.setOwner(mock(SCMSourceOwner.class));
+        assertThat(GitSCMTelescope.of(instance), notNullValue());
+
+        instance.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetch("foo", null, null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
+    @Test
+    void nullTelescopeFetchRevisionByNameLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetch("foo", null, null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
     }
 
     @Issue("JENKINS-47526")
@@ -357,6 +439,25 @@ class GitSCMSourceTest {
                 is(Collections.<Action>emptyList()));
     }
 
+    @Test
+    void telescopeFetchActionsLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        assertThat(GitSCMTelescope.of(instance), nullValue());
+        AbstractGitSCMSourceTest.ActionableSCMSourceOwner owner
+                = Mockito.mock(AbstractGitSCMSourceTest.ActionableSCMSourceOwner.class);
+        when(owner.getSCMSource(instance.getId())).thenReturn(instance);
+        when(owner.getSCMSources()).thenReturn(Collections.singletonList(instance));
+        instance.setOwner(owner);
+        assertThat(GitSCMTelescope.of(instance), notNullValue());
+
+        instance.setTraits(Arrays.asList(new BranchDiscoveryTrait(), new TagDiscoveryTrait()));
+
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetchActions(null, null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
     @Issue("JENKINS-52754")
     @Test
     void gitSCMSourceShouldResolveToolsForMaster() throws Exception {
@@ -377,6 +478,24 @@ class GitSCMSourceTest {
         GitSCMSource instance = new GitSCMSource("http://git.test/telescope.git");
         instance.fetchRevisions(log, null);
         assertTrue(inst.isInvoked(), "Installer should be invoked");
+    }
+
+    @Test
+    void gitSCMSourceShouldResolveToolsForMasterLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetchRevisions(StreamTaskListener.fromStdout(), null);
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
+    }
+
+    @Test
+    void gitSCMSourceFetchLocalRepository(@TempDir Path tempDir) throws Exception {
+        GitSCMSource instance = new GitSCMSource(getTempDirPath(tempDir));
+        Exception ex = assertThrowsExactly(AbortException.class, () -> {
+            instance.fetch(StreamTaskListener.fromStdout());
+        });
+        assertThat(ex.getMessage(), containsString("aborted because it references a local directory"));
     }
 
     private static class HelloToolInstaller extends CommandInstaller {
@@ -403,7 +522,11 @@ class GitSCMSourceTest {
     public static class MyGitSCMTelescope extends GitSCMTelescope {
         @Override
         public boolean supports(@NonNull String remote) {
-            return "http://git.test/telescope.git".equals(remote);
+            String filePrefix = "file://";
+            if (remote.startsWith(filePrefix)) {
+                remote = remote.substring(filePrefix.length());
+            }
+            return "http://git.test/telescope.git".equals(remote) || Files.exists(Path.of(remote));
         }
 
         @Override

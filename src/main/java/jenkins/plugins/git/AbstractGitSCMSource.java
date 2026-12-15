@@ -23,6 +23,8 @@
  */
 package jenkins.plugins.git;
 
+import static hudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT;
+
 import com.cloudbees.plugins.credentials.CredentialsNameProvider;
 import com.cloudbees.plugins.credentials.CredentialsProvider;
 import com.cloudbees.plugins.credentials.common.StandardCredentials;
@@ -32,6 +34,7 @@ import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.Nullable;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import hudson.AbortException;
 import hudson.EnvVars;
 import hudson.RestrictedSince;
 import hudson.Util;
@@ -57,6 +60,9 @@ import hudson.security.ACL;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -370,6 +376,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
                                                                                                  @CheckForNull Item retrieveContext,
                                                                                                  boolean delayFetch)
             throws IOException, InterruptedException {
+        LOGGER.log(Level.FINEST, "Calling abortIfSourceIsLocal(a) with {0}", this.getRemote());
+        GitSCM.abortIfSourceIsLocal(this.getRemote());
         if (!isFIPSCompliantTLS(this.getCredentialsId(), this.getRemote())) {
             listener.fatalError(Messages.git_fips_url_notsecured());
             LOGGER.log(Level.SEVERE, Messages.git_fips_url_notsecured());
@@ -435,6 +443,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
         GitSCMTelescope telescope = GitSCMTelescope.of(this);
         if (telescope != null) {
             String remote = getRemote();
+            LOGGER.log(Level.FINER, "Calling abortIfSourceIsLocal(b) with {0}", remote);
+            GitSCM.abortIfSourceIsLocal(remote);
             StandardUsernameCredentials credentials = getCredentials();
             telescope.validate(remote, credentials);
             return telescope.getRevision(remote, credentials, head);
@@ -497,6 +507,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
         final GitSCMTelescope telescope = GitSCMTelescope.of(this);
         if (telescope != null) {
             final String remote = getRemote();
+            LOGGER.log(Level.FINER, "Calling abortIfSourceIsLocal(c) with {0}", remote);
+            GitSCM.abortIfSourceIsLocal(remote);
             final StandardUsernameCredentials credentials = getCredentials();
             telescope.validate(remote, credentials);
             Set<GitSCMTelescope.ReferenceType> referenceTypes = new HashSet<>();
@@ -846,6 +858,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
         final GitSCMTelescope telescope = GitSCMTelescope.of(this);
         if (telescope != null) {
             final String remote = getRemote();
+            LOGGER.log(Level.FINER, "Calling abortIfSourceIsLocal(d) with {0}", remote);
+            GitSCM.abortIfSourceIsLocal(remote);
             final StandardUsernameCredentials credentials = getCredentials(retrieveContext);
             telescope.validate(remote, credentials);
             SCMRevision result = telescope.getRevision(remote, credentials, revision);
@@ -872,6 +886,9 @@ public abstract class AbstractGitSCMSource extends SCMSource {
         // 7.  A short/full revision hash for a tag (we'll need to fetch the tag to resolve the tag date)
         // 8.  A short/full revision hash that is not the head revision of a branch (we'll need to fetch everything to
         // try and resolve the hash from the history of one of the heads)
+        final String remote = getRemote();
+        LOGGER.log(Level.FINEST, "Calling abortIfSourceIsLocal(e) with {0}", remote);
+        GitSCM.abortIfSourceIsLocal(remote);
         Git git = Git.with(listener, new EnvVars(EnvVars.masterEnvVars));
         GitTool tool = resolveGitTool(context.gitTool(), listener);
         if (tool != null) {
@@ -1082,6 +1099,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
         final GitSCMTelescope telescope = GitSCMTelescope.of(this);
         if (telescope != null) {
             final String remote = getRemote();
+            LOGGER.log(Level.FINER, "Calling abortIfSourceIsLocal(f) with {0}", remote);
+            GitSCM.abortIfSourceIsLocal(remote);
             final StandardUsernameCredentials credentials = getCredentials(retrieveContext);
             telescope.validate(remote, credentials);
             Set<GitSCMTelescope.ReferenceType> referenceTypes = new HashSet<>();
@@ -1101,6 +1120,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
             }
             return result;
         }
+        LOGGER.log(Level.FINER, "Calling abortIfSourceIsLocal(g) with {0}", getRemote());
+        GitSCM.abortIfSourceIsLocal(getRemote());
         Git git = Git.with(listener, new EnvVars(EnvVars.masterEnvVars));
         GitTool tool = resolveGitTool(context.gitTool(), listener);
         if (tool != null) {
@@ -1154,6 +1175,8 @@ public abstract class AbstractGitSCMSource extends SCMSource {
     protected List<Action> retrieveActions(@CheckForNull SCMSourceEvent event, @NonNull TaskListener listener)
             throws IOException, InterruptedException {
         final GitSCMTelescope telescope = GitSCMTelescope.of(this);
+        LOGGER.log(Level.FINEST, "Calling abortIfSourceIsLocal(h) with {0}", this.getRemote());
+        GitSCM.abortIfSourceIsLocal(this.getRemote());
         if (!isFIPSCompliantTLS(this.getCredentialsId(), this.getRemote())) {
             listener.fatalError(Messages.git_fips_url_notsecured());
             LOGGER.log(Level.SEVERE, Messages.git_fips_url_notsecured());

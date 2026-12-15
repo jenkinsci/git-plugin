@@ -52,8 +52,7 @@ class Security2478Test {
                 "}";
         p.setDefinition(new CpsFlowDefinition(script, true));
         WorkflowRun run = r.assertBuildStatus(Result.SUCCESS, p.scheduleBuild2(0));
-        r.assertLogNotContains("aborted because it references a local directory, which may be insecure. " +
-                "You can allow local checkouts anyway by setting the system property 'hudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT' to true.", run);
+        r.assertLogNotContains("aborted because it references a local directory, which may be insecure.", run);
     }
 
     @Issue("SECURITY-2478")
@@ -72,8 +71,6 @@ class Security2478Test {
                 "}";
         p.setDefinition(new CpsFlowDefinition(script, true));
         WorkflowRun run = r.assertBuildStatus(Result.FAILURE, p.scheduleBuild2(0));
-        r.assertLogContains("Checkout of Git remote '" + path + "' " +
-                        "aborted because it references a local directory, which may be insecure. " +
-                        "You can allow local checkouts anyway by setting the system property 'hudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT' to true.", run);
+        r.assertLogContains("aborted because it references a local directory, which may be insecure.", run);
     }
 }
