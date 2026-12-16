@@ -175,6 +175,33 @@ class GitDetailFactoryTest {
     }
 
     @Test
+    void showsNamesOfBranchesOfMultibranchJobAsTheyAre() throws Exception {
+        sampleRepo.git("branch", "detached");
+        sampleRepo.git("branch", "origin/release");
+        WorkflowMultiBranchProject mp = r.createProject(WorkflowMultiBranchProject.class, "mp");
+        GitSCMSource source = new GitSCMSource(sampleRepo.toString());
+        source.setTraits(List.of(new BranchDiscoveryTrait()));
+        mp.getSourcesList().add(new BranchSource(source));
+        mp.scheduleBuild2(0).getFuture().get();
+        r.waitUntilNoActivity();
+
+        for (String branch : List.of("detached", "origin/release")) {
+            WorkflowRun b = mp.getItemByBranchName(branch).getLastBuild();
+            assertThat(names(details(b)), contains(branch, head(sampleRepo), repositoryName(sampleRepo)));
+        }
+    }
+
+    @Test
+    void commitWithoutBranchHasNoBranchDetail() throws Exception {
+        WorkflowRun b = build(
+                "p",
+                "node { checkout scmGit(branches: [[name: '" + sampleRepo.head() + "']], userRemoteConfigs: [[url: $/"
+                        + sampleRepo + "/$]]) }");
+
+        assertThat(names(details(b)), contains(head(sampleRepo), repositoryName(sampleRepo)));
+    }
+
+    @Test
     void buildWithoutCheckoutHasNoDetails() throws Exception {
         assertThat(details(build("p", "echo 'hello'")), empty());
     }
@@ -196,10 +223,11 @@ class GitDetailFactoryTest {
     @ParameterizedTest
     @CsvSource({
         "refs/remotes/origin/master, master",
+        "refs/remotes/upstream/feature/x, feature/x",
         "refs/heads/feature/origin/x, feature/origin/x",
-        "origin/main, main",
-        "PR-2905, PR-2905",
-        "detached, ''"
+        "refs/heads/origin/main, origin/main",
+        "origin/release, origin/release",
+        "PR-2905, PR-2905"
     })
     void branch(String name, String expected) {
         assertEquals(expected, GitDetailFactory.toBranchName(name));

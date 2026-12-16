@@ -5,6 +5,7 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.Extension;
 import hudson.ExtensionList;
 import hudson.model.Run;
+import hudson.plugins.git.Branch;
 import hudson.plugins.git.Revision;
 import hudson.plugins.git.util.BuildData;
 import java.net.URISyntaxException;
@@ -19,6 +20,7 @@ import jenkins.model.Jenkins;
 import jenkins.model.details.Detail;
 import jenkins.model.details.DetailFactory;
 import jenkins.scm.api.SCMDetailGroup;
+import jenkins.scm.api.SCMHead;
 import jenkins.scm.api.SCMSource;
 import org.eclipse.jgit.transport.URIish;
 import org.kohsuke.accmod.Restricted;
@@ -105,7 +107,9 @@ public class GitDetailFactory extends DetailFactory<Run> {
             return null;
         }
         String branch = revision.getBranches().stream()
-                .map(b -> toBranchName(b.getName()))
+                .map(Branch::getName)
+                .filter(name -> name != null && !isPlaceholder(run, name))
+                .map(GitDetailFactory::toBranchName)
                 .filter(name -> !name.isEmpty())
                 .distinct()
                 .collect(Collectors.joining(", "));
@@ -157,11 +161,25 @@ public class GitDetailFactory extends DetailFactory<Run> {
         return contextPath + "/" + run.getUrl() + checkout.getUrlName();
     }
 
-    static String toBranchName(@CheckForNull String name) {
-        if (name == null || name.equals("detached")) {
-            return "";
+    /**
+     * Whether the name stands for a commit that was checked out without a branch, rather than for a branch of that name.
+     */
+    private static boolean isPlaceholder(Run<?, ?> run, String name) {
+        if (!name.equals("detached")) {
+            return false;
         }
-        return name.replaceFirst("^refs/(heads|remotes)/", "").replaceFirst("^origin/", "");
+        SCMHead head = SCMHead.HeadByItem.findHead(run.getParent());
+        return head == null || !head.getName().equals(name);
+    }
+
+    /**
+     * The name of the branch a ref is for. Anything else is a name already, even if it looks like it has a remote in it:
+     * multibranch projects use the names of branches as they are.
+     */
+    static String toBranchName(@NonNull String name) {
+        return name.startsWith("refs/heads/")
+                ? name.substring("refs/heads/".length())
+                : name.replaceFirst("^refs/remotes/[^/]+/", "");
     }
 
     /**
