@@ -115,17 +115,9 @@ class GitDetailFactoryTest {
                 "p",
                 "node { git url: $/" + sampleRepo + "/$, branch: 'master'; dir('o') { git url: $/" + otherRepo
                         + "/$, branch: 'master' } }");
-        String first = repositoryName(sampleRepo) + " (master, " + head(sampleRepo) + ")";
-        String second = repositoryName(otherRepo) + " (master, " + head(otherRepo) + ")";
 
         List<String> shown = shownDetails(overview(b, "alice"));
         assertThat(shown, not(hasItem(head(sampleRepo))));
-        if (Jenkins.class.getResource("/lib/layout/dialog.jelly") == null) {
-            assertThat(names(details(b)), contains(first, second));
-            assertThat(shown, hasItems(first, second));
-            return;
-        }
-
         assertThat(names(details(b)), contains("2 Git checkouts"));
         assertThat(shown, hasItem("2 Git checkouts"));
         try (JenkinsRule.WebClient wc = r.createWebClient().login("alice")) {

@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import jenkins.model.Jenkins;
 import jenkins.model.details.Detail;
 import jenkins.model.details.DetailFactory;
 import jenkins.scm.api.SCMDetailGroup;
@@ -40,11 +39,6 @@ public class GitDetailFactory extends DetailFactory<Run> {
 
     private static final String REPOSITORY_ICON = "symbol-git-icon plugin-git";
 
-    /**
-     * Whether Jenkins has the {@code l:dialog} tag, which was added in 2.530.
-     */
-    private static final boolean DIALOG_SUPPORTED = Jenkins.class.getResource("/lib/layout/dialog.jelly") != null;
-
     @Override
     public Class<Run> type() {
         return Run.class;
@@ -65,21 +59,15 @@ public class GitDetailFactory extends DetailFactory<Run> {
                         .map(checkout -> toCheckout(run, checkout))
                         .filter(Objects::nonNull)
                         .distinct()
-                        .toList(),
-                DIALOG_SUPPORTED);
+                        .toList());
     }
 
     /**
      * A single checkout is shown in full. Several are grouped, so that it's clear which commit is from which repository.
      */
-    static List<? extends Detail> toDetails(Run<?, ?> run, List<GitCheckout> checkouts, boolean dialogSupported) {
+    static List<? extends Detail> toDetails(Run<?, ?> run, List<GitCheckout> checkouts) {
         if (checkouts.size() > 1) {
-            return dialogSupported
-                    ? List.of(new GitCheckoutsDetail(run, checkouts))
-                    : checkouts.stream()
-                            .map(checkout ->
-                                    new GitDetail(run, REPOSITORY_ICON, checkout.getSummary(), checkout.getUrl()))
-                            .toList();
+            return List.of(new GitCheckoutsDetail(run, checkouts));
         }
 
         List<Detail> details = new ArrayList<>();

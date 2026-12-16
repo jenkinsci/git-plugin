@@ -59,19 +59,6 @@ public final class GitCheckout {
         return url;
     }
 
-    /**
-     * @return everything about this checkout in one line, for example {@code jenkinsci/git-plugin (master, 1a2b3c4)}
-     */
-    @NonNull
-    String getSummary() {
-        String revision = branch.isEmpty() ? getShortCommit() : branch + ", " + getShortCommit();
-        return repositoryNames().isEmpty() ? revision : String.join(", ", repositoryNames()) + " (" + revision + ")";
-    }
-
-    private List<String> repositoryNames() {
-        return repositories.stream().map(Repository::getName).toList();
-    }
-
     @Override
     public boolean equals(Object o) {
         return o instanceof GitCheckout other
