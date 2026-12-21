@@ -450,7 +450,7 @@ public class GitStatus implements UnprotectedRootAction {
                                     if (LOGGER.isLoggable(Level.FINEST)) {
                                         LOGGER.log(Level.FINEST, "Comparing modified branches {0} against branch {1} in project {2}", new Object[]{Arrays.toString(branches), branchSpec.getName(), project.getFullDisplayName()});
                                     }
-                                    if (branchSpec.getName().contains("$")) {
+                                    if (PARAMETER_REFERENCE.matcher(branchSpec.getName()).find()) {
                                         // If the branchspec is parametrized, always run the polling
                                         if (LOGGER.isLoggable(Level.FINE)) {
                                             LOGGER.log(Level.FINE, "Branch Spec is parametrized for {0}", project.getFullDisplayName());
@@ -693,6 +693,13 @@ public class GitStatus implements UnprotectedRootAction {
     public static final Pattern SHA1_PATTERN = Pattern.compile("[a-fA-F0-9]++"); // we should have {40} but some compact sha1
 
     public static final Pattern CLEANER_SHA1_PATTERN = Pattern.compile("[^a-fA-F0-9]");
+
+    /**
+     * A {@code $NAME} or {@code ${NAME}} parameter reference in a branch spec, with the syntax of {@link hudson.EnvVars#expand}.
+     * A '$' that does not start a reference, such as the end-of-line anchor of a regular expression branch spec,
+     * does not make the branch spec parametrized (JENKINS-64424).
+     */
+    private static final Pattern PARAMETER_REFERENCE = Pattern.compile("\\$(\\w+|\\{[\\w.]+\\})");
 
     /**
      * @param sha1 the String to cleanup

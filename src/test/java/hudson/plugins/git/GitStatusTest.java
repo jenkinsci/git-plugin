@@ -220,6 +220,37 @@ public class GitStatusTest extends AbstractGitProject {
     }
 
     @Test
+    @Issue("JENKINS-64424")
+    void testDoNotifyCommitWithSha1AndRegexBranchSpecEndingWithDollarSchedulesBuild() throws Exception {
+        // The '$' of this regular expression is an end-of-line anchor, not a parameter reference
+        FreeStyleProject project = setupProjectWithMockTrigger("a", ":^mas.*r$");
+        SCMTrigger trigger = project.getTrigger(SCMTrigger.class);
+
+        this.gitStatus.doNotifyCommit(requestWithNoParameter, "a", "master", sha1, notifyCommitApiToken);
+
+        // A notification with a SHA1 schedules a build of that commit instead of polling
+        Mockito.verify(trigger, Mockito.never()).run();
+        r.waitUntilNoActivity();
+        assertNotNull(project.getLastBuild(), "a build of the notified commit should be scheduled");
+    }
+
+    @Test
+    @Issue("JENKINS-64424")
+    void testDoNotifyCommitWithSha1AndParametrizedBranchSpecPolls() throws Exception {
+        FreeStyleProject bracesProject = setupProjectWithMockTrigger("a", "${BRANCH_TO_BUILD}");
+        FreeStyleProject plainProject = setupProjectWithMockTrigger("a", "origin/$BRANCH_TO_BUILD");
+
+        this.gitStatus.doNotifyCommit(requestWithNoParameter, "a", "master", sha1, notifyCommitApiToken);
+
+        // The branch to build is only known after expansion, so the repository is polled instead
+        Mockito.verify(bracesProject.getTrigger(SCMTrigger.class)).run();
+        Mockito.verify(plainProject.getTrigger(SCMTrigger.class)).run();
+        r.waitUntilNoActivity();
+        assertNull(bracesProject.getLastBuild());
+        assertNull(plainProject.getLastBuild());
+    }
+
+    @Test
     void testDoNotifyCommitWithIgnoredRepository() throws Exception {
         SCMTrigger aMasterTrigger = setupProjectWithTrigger("a", "master", true);
 
@@ -337,6 +368,18 @@ public class GitStatusTest extends AbstractGitProject {
                 Collections.emptyList());
         project.setScm(git);
         if (trigger != null) project.addTrigger(trigger);
+    }
+
+    private FreeStyleProject setupProjectWithMockTrigger(String url, String branchString) throws Exception {
+        FreeStyleProject project = r.createFreeStyleProject();
+        project.setQuietPeriod(0);
+        project.setScm(new GitSCM(
+                Collections.singletonList(new UserRemoteConfig(url, null, null, null)),
+                Collections.singletonList(new BranchSpec(branchString)),
+                null, null,
+                Collections.emptyList()));
+        project.addTrigger(Mockito.mock(SCMTrigger.class));
+        return project;
     }
 
     private FreeStyleProject setupNotifyProject() throws Exception {
