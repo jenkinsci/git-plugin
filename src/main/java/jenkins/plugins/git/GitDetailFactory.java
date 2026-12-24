@@ -94,10 +94,12 @@ public class GitDetailFactory extends DetailFactory<Run> {
         if (revision == null) {
             return null;
         }
+        SCMHead head = SCMHead.HeadByItem.findHead(run.getParent());
         String branch = revision.getBranches().stream()
                 .map(Branch::getName)
-                .filter(name -> name != null && !isPlaceholder(run, name))
-                .map(GitDetailFactory::toBranchName)
+                .filter(name -> name != null && !isPlaceholder(head, name))
+                // a branch of a multibranch job is named as it is, even when that looks like a ref
+                .map(name -> head != null && head.getName().equals(name) ? name : toBranchName(name))
                 .filter(name -> !name.isEmpty())
                 .distinct()
                 .collect(Collectors.joining(", "));
@@ -152,11 +154,10 @@ public class GitDetailFactory extends DetailFactory<Run> {
     /**
      * Whether the name stands for a commit that was checked out without a branch, rather than for a branch of that name.
      */
-    private static boolean isPlaceholder(Run<?, ?> run, String name) {
+    private static boolean isPlaceholder(@CheckForNull SCMHead head, String name) {
         if (!name.equals("detached")) {
             return false;
         }
-        SCMHead head = SCMHead.HeadByItem.findHead(run.getParent());
         return head == null || !head.getName().equals(name);
     }
 

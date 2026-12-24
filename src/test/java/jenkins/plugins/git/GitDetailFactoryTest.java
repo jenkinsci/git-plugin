@@ -170,6 +170,7 @@ class GitDetailFactoryTest {
     void showsNamesOfBranchesOfMultibranchJobAsTheyAre() throws Exception {
         sampleRepo.git("branch", "detached");
         sampleRepo.git("branch", "origin/release");
+        sampleRepo.git("branch", "refs/heads/release");
         WorkflowMultiBranchProject mp = r.createProject(WorkflowMultiBranchProject.class, "mp");
         GitSCMSource source = new GitSCMSource(sampleRepo.toString());
         source.setTraits(List.of(new BranchDiscoveryTrait()));
@@ -177,7 +178,7 @@ class GitDetailFactoryTest {
         mp.scheduleBuild2(0).getFuture().get();
         r.waitUntilNoActivity();
 
-        for (String branch : List.of("detached", "origin/release")) {
+        for (String branch : List.of("detached", "origin/release", "refs/heads/release")) {
             WorkflowRun b = mp.getItemByBranchName(branch).getLastBuild();
             assertThat(names(details(b)), contains(branch, head(sampleRepo), repositoryName(sampleRepo)));
         }
