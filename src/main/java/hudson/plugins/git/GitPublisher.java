@@ -180,7 +180,10 @@ public class GitPublisher extends Recorder implements Serializable {
 
         final String projectName = build.getProject().getName();
         final int buildNumber = build.getNumber();
-        final Result buildResult = build.getResult();
+        // The result is still null while the build is running and nothing has failed yet, for example
+        // when another plugin runs this publisher as a step of the build (JENKINS-31678). Treat that as success.
+        final Result currentResult = build.getResult();
+        final Result buildResult = currentResult == null ? Result.SUCCESS : currentResult;
 
         // If pushOnlyIfSuccess is selected and the build is not a success, don't push.
         if (pushOnlyIfSuccess && buildResult.isWorseThan(Result.SUCCESS)) {

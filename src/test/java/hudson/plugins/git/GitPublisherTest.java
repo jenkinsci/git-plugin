@@ -49,6 +49,7 @@ import org.jenkinsci.plugins.gitclient.MergeCommand;
 import org.jenkinsci.plugins.gitclient.UnsupportedCommand;
 import org.junit.jupiter.api.io.TempDir;
 import org.jvnet.hudson.test.Issue;
+import org.jvnet.hudson.test.TestBuilder;
 
 import java.io.File;
 import java.io.IOException;
@@ -581,6 +582,35 @@ class GitPublisherTest extends AbstractGitProject {
         assertEquals(expectedCommit, testTargetRepo.git.revParse("master"));
         assertTrue(existsTagInRepo(testTargetRepo.git, tag_name));
 
+    }
+
+    @Issue("JENKINS-31678")
+    @Test
+    void testPushOnlyIfSuccessBeforeBuildResultIsSet() throws Exception {
+        FreeStyleProject project = setupSimpleProject("master");
+        GitPublisher publisher = new TestGitPublisher(
+                Collections.emptyList(),
+                Collections.singletonList(new BranchToPush("origin", "pushed-from-build-step")),
+                Collections.emptyList(),
+                true, false, false);
+        // Run the publisher as a build step, as the release plugin does, so that the build has no result yet
+        project.getBuildersList().add(new TestBuilder() {
+            @Override
+            public boolean perform(AbstractBuild<?, ?> build, Launcher launcher, BuildListener listener)
+                    throws InterruptedException, IOException {
+                assertNull(build.getResult(), "the build result should not be set while the build is running");
+                return publisher.perform(build, launcher, listener);
+            }
+        });
+
+        commitNewFile("commitFileBase");
+        testGitClient.branch("pushed-from-build-step");
+        commitNewFile("commitFile");
+        ObjectId expectedCommit = testGitClient.revParse("master");
+
+        build(project, Result.SUCCESS, "commitFile");
+
+        assertEquals(expectedCommit, testGitClient.revParse("pushed-from-build-step"));
     }
 
     @Issue("JENKINS-24082")
