@@ -6,7 +6,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
@@ -196,6 +198,16 @@ class GitDetailFactoryTest {
     @Test
     void buildWithoutCheckoutHasNoDetails() throws Exception {
         assertThat(details(build("p", "echo 'hello'")), empty());
+    }
+
+    @Test
+    void toRepositoryNameInvalidUrl() {
+        assertThat(GitDetailFactory.toRepositoryName("https://example.com/repo%z"), is("https://example.com/repo%z"));
+    }
+
+    @Test
+    void toRepositoryLinkInvalidUrl() {
+        assertThat(GitDetailFactory.toRepositoryLink("https://example.com/repo%z"), nullValue());
     }
 
     @ParameterizedTest
