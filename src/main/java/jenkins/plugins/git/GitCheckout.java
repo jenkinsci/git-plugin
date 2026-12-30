@@ -14,10 +14,15 @@ import org.kohsuke.accmod.restrictions.NoExternalUse;
 @Restricted(NoExternalUse.class)
 public final class GitCheckout {
 
+    @NonNull
     private final String branch;
+    @NonNull
     private final String commit;
+    @NonNull
     private final Set<String> remoteUrls;
+    @NonNull
     private final List<Repository> repositories;
+    @NonNull
     private final String url;
 
     GitCheckout(
