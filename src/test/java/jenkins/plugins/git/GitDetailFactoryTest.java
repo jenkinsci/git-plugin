@@ -38,6 +38,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.TestExtension;
+import org.jvnet.hudson.test.WithoutJenkins;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
 @WithJenkins
@@ -201,13 +202,45 @@ class GitDetailFactoryTest {
     }
 
     @Test
+    @WithoutJenkins
     void toRepositoryNameInvalidUrl() {
         assertThat(GitDetailFactory.toRepositoryName("https://example.com/repo%z"), is("https://example.com/repo%z"));
     }
 
     @Test
+    @WithoutJenkins
+    void toRepositoryNameEmptyPath() {
+        assertThat(GitDetailFactory.toRepositoryName("https://example.com"), is("example.com"));
+    }
+
+    @Test
+    @WithoutJenkins
+    void toRepositoryNameEmptyHost() {
+        assertThat(GitDetailFactory.toRepositoryName("https:///repo"), is("repo"));
+    }
+
+    @Test
+    @WithoutJenkins
+    void toRepositoryNameEmptyURL() {
+        assertThat(GitDetailFactory.toRepositoryName("https://"), is("https://"));
+    }
+
+    @Test
+    @WithoutJenkins
+    void toRepositoryNameEmptyHttpURL() {
+        assertThat(GitDetailFactory.toRepositoryName("http://"), is("http://"));
+    }
+
+    @Test
+    @WithoutJenkins
     void toRepositoryLinkInvalidUrl() {
         assertThat(GitDetailFactory.toRepositoryLink("https://example.com/repo%z"), nullValue());
+    }
+
+    @Test
+    @WithoutJenkins
+    void toRepositoryLinkInvalidHttpUrl() {
+        assertThat(GitDetailFactory.toRepositoryLink("http://example.com/repo%z"), nullValue());
     }
 
     @ParameterizedTest
