@@ -1,0 +1,34 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+  <l:dialog title="${%Git checkouts}">
+    <table class="jenkins-table">
+      <thead>
+        <tr>
+          <th>${%Repository}</th>
+          <th>${%Branch}</th>
+          <th>${%Commit}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <j:forEach var="checkout" items="${it.checkouts}">
+          <tr>
+            <td>
+              <j:forEach var="repository" items="${checkout.repositories}">
+                <div><a href="${repository.url}">${repository.name}</a></div>
+              </j:forEach>
+            </td>
+            <td>${checkout.branch}</td>
+            <td><a href="${checkout.url}">${checkout.shortCommit}</a></td>
+          </tr>
+        </j:forEach>
+      </tbody>
+    </table>
+  </l:dialog>
+
+  <button class="jenkins-details__item" data-type="dialog-opener" data-dialog-id="${dialogId}">
+    <div class="jenkins-details__item__icon">
+      <l:icon src="${it.iconClassName}" />
+    </div>
+    <span>${it.displayName}</span>
+  </button>
+</j:jelly>
