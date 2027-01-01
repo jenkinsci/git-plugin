@@ -11,6 +11,7 @@ import hudson.plugins.git.extensions.GitSCMExtension;
 import hudson.plugins.git.extensions.GitSCMExtensionDescriptor;
 import hudson.plugins.git.util.BuildData;
 import hudson.util.FormValidation;
+import org.apache.commons.lang3.StringUtils;
 import org.jenkinsci.plugins.gitclient.GitClient;
 import org.kohsuke.stapler.DataBoundConstructor;
 import org.kohsuke.stapler.QueryParameter;
@@ -46,7 +47,9 @@ public class MessageExclusion extends GitSCMExtension {
 		if (excludedPattern == null){
 			excludedPattern = Pattern.compile(excludedMessage);
 		}
-		String msg = commit.getComment();
+		// The comment of a parsed commit always ends with a line break. Ignore it, otherwise a pattern
+		// such as .*\[maven-release-plugin\].* never matches because '.' does not match a line break.
+		String msg = StringUtils.stripEnd(commit.getComment(), "\r\n");
 		if (excludedPattern.matcher(msg).matches()){
 			listener.getLogger().println("Ignored commit " + commit.getId() + ": Found excluded message: " + msg);
 			return true;
