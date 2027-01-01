@@ -519,4 +519,12 @@ class GitSCMFileSystemTest {
         assertEquals("master-f", result1.headName);
         assertEquals(Constants.R_HEADS, result1.prefix);
     }
+
+    @Test
+    void missingBranchThrowsFileNotFoundException() throws Exception {
+        sampleRepo.init();
+        GitSCMSource source = new GitSCMSource(sampleRepo.toString());
+        assertThrows(java.io.FileNotFoundException.class,
+                () -> SCMFileSystem.of(source, new GitBranchSCMHead("nonexistent")));
+    }
 }

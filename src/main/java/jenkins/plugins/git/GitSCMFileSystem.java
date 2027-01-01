@@ -115,7 +115,15 @@ public class GitSCMFileSystem extends SCMFileSystem {
         cacheEntry = AbstractGitSCMSource.getCacheEntry(remote);
         listener = new LogTaskListener(LOGGER, Level.FINER);
         this.client = client;
-        commitId = rev == null ? invoke((Repository repository) -> repository.findRef(head).getObjectId()) : ObjectId.fromString(rev.getHash());
+        commitId = rev == null
+                ? invoke((Repository repository) -> {
+                    org.eclipse.jgit.lib.Ref ref = repository.findRef(head);
+                    if (ref == null) {
+                        throw new java.io.FileNotFoundException("No such ref: " + head);
+                    }
+                    return ref.getObjectId();
+                })
+                : ObjectId.fromString(rev.getHash());
     }
 
     @Override
