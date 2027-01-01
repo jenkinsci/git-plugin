@@ -533,7 +533,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
         List<RefSpec> refSpecs = getRefSpecs(remoteRepository, env);
     	return newRemoteConfig(
                 getParameterString(remoteRepository.getName(), env),
-                getParameterString(remoteRepository.getURIs().get(0).toPrivateString(), env),
+                getExpandedUrl(remoteRepository.getURIs().get(0).toPrivateString(), env),
                 refSpecs.toArray(new RefSpec[0]));
     }
 
@@ -610,6 +610,17 @@ public class GitSCM extends GitSCMBackwardCompatibility {
     @NonNull
     public static String getParameterString(@CheckForNull String original, @NonNull EnvVars env) {
         return env.expand(original);
+    }
+
+    /**
+     * Expands parameters in a repository URL and removes the surrounding whitespace that a parameter value may
+     * contain, for example after a copy and paste (JENKINS-23556). A configured URL is already trimmed when saved.
+     */
+    private static String getExpandedUrl(@CheckForNull String url, @NonNull EnvVars env) {
+        if (url == null) {
+            return null;
+        }
+        return getParameterString(url, env).trim();
     }
 
     private List<RefSpec> getRefSpecs(RemoteConfig repo, EnvVars env) {
@@ -900,7 +911,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
             GitToolChooser chooser = null;
             for (UserRemoteConfig uc : getUserRemoteConfigs()) {
                 String ucCredentialsId = uc.getCredentialsId();
-                String url = getParameterString(uc.getUrl(), environment);
+                String url = getExpandedUrl(uc.getUrl(), environment);
                 /* If any of the extensions do not support JGit, it should not be suggested */
                 /* If the post build action does not support JGit, it should not be suggested */
                 chooser = new GitToolChooser(url, build.getParent(), ucCredentialsId, gitTool, n, listener,
@@ -924,7 +935,7 @@ public class GitSCM extends GitSCMBackwardCompatibility {
             if (ucCredentialsId == null) {
                 listener.getLogger().println("No credentials specified");
             } else {
-                String url = getParameterString(uc.getUrl(), environment);
+                String url = getExpandedUrl(uc.getUrl(), environment);
                 StandardUsernameCredentials credentials = lookupScanCredentials(build, url, ucCredentialsId);
                 if (credentials != null) {
                     c.addCredentials(url, credentials);

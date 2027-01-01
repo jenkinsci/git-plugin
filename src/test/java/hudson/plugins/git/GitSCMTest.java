@@ -2457,6 +2457,28 @@ class GitSCMTest extends AbstractGitTestCase {
     }
 
     @Test
+    @Issue("JENKINS-23556")
+    void testRepositoryUrlParameterWithSurroundingWhitespace() throws Exception {
+        assumeTrue(isTimeAvailable(), "Test class max time " + MAX_SECONDS_FOR_THESE_TESTS + " exceeded");
+        FreeStyleProject project = createFreeStyleProject();
+        GitSCM scm = new GitSCM(
+                Collections.singletonList(new UserRemoteConfig("$REPO_URL", null, null, null)),
+                Collections.singletonList(new BranchSpec("master")),
+                null, null,
+                Collections.emptyList());
+        project.setScm(scm);
+        // A pasted parameter value often carries whitespace around the URL
+        project.addProperty(new ParametersDefinitionProperty(
+                new StringParameterDefinition("REPO_URL", " " + testRepo.gitDir.getAbsolutePath() + " ")));
+
+        final String commitFile1 = "commitFile1";
+        commit(commitFile1, johnDoe, "Commit number 1");
+
+        FreeStyleBuild build = build(project, Result.SUCCESS, commitFile1);
+        assertTrue(build.getWorkspace().child(commitFile1).exists());
+    }
+
+    @Test
     @Issue("JENKINS-22009")
     void testPolling_environmentValueInBranchSpec() throws Exception {
         assumeTrue(isTimeAvailable(), "Test class max time " + MAX_SECONDS_FOR_THESE_TESTS + " exceeded");
